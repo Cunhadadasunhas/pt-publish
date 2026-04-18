@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Portuguese preposition trainer</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --text: #f2f5f9;
+      --muted: #8b9bb4;
+      --accent: #3d9eff;
+      --ok: #2ecc71;
+      --bad: #e74c3c;
+      --border: #2a3545;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.catalog-open,
+    body.lists-open {
+      touch-action: manipulation;
+      overflow: auto;
+    }
+    #app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: calc(8px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));
+    }
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    .screen.active {
+      display: flex;
+    }
+    .screen--train.active {
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+    h1 {
+      font-size: 1.25rem;
+      margin: 0 0 12px;
+      font-weight: 700;
+    }
+    .muted { color: var(--muted); font-weight: 500; }
+    .banner-error {
+      background: rgba(231, 76, 60, 0.12);
+      border: 1px solid var(--bad);
+      color: #f5a8a0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .banner-warn {
+      background: rgba(241, 196, 15, 0.1);
+      border: 1px solid rgba(241, 196, 15, 0.45);
+      color: #f4d03f;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    button {
+      min-height: 48px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      padding: 0 14px;
+    }
+    button:active { transform: scale(0.98); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .row button { flex: 1 1 auto; min-width: 120px; }
+    .list-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .list-block .meta { font-size: 13px; color: var(--muted); }
+    .scroll-panel {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 0 -4px;
+      padding: 0 4px 12px;
+    }
+    .catalog-toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .catalog-toolbar label { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .catalog-toolbar input[type="search"] {
+      width: 100%;
+      margin-top: 4px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .filter-chips label.chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .catalog-row {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 8px;
+      align-items: start;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .catalog-row input { margin-top: 4px; width: 18px; height: 18px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(61, 158, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(61, 158, 255, 0.35);
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .topbar > div {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .topbar .full { grid-column: 1 / -1; }
+    .card-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: stretch;
+      min-height: 0;
+    }
+    .compass-frame {
+      display: grid;
+      grid-template-areas:
+        ". up ."
+        "left centre right"
+        ". down .";
+      grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+      grid-template-rows: auto 1fr auto;
+      gap: 6px 8px;
+      align-items: center;
+      justify-items: center;
+      min-height: 0;
+      width: 100%;
+    }
+    .compass-edge {
+      font-size: clamp(11px, 3.1vw, 14px);
+      font-weight: 700;
+      line-height: 1.2;
+      text-align: center;
+      color: #c5d0e0;
+      max-width: 108px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      transition: color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .compass-edge--up { grid-area: up; align-self: end; }
+    .compass-edge--down { grid-area: down; align-self: start; }
+    .compass-edge--left { grid-area: left; justify-self: end; max-width: 100px; }
+    .compass-edge--right { grid-area: right; justify-self: start; max-width: 100px; }
+    .compass-centre {
+      grid-area: centre;
+      min-width: 0;
+      width: 100%;
+      align-self: stretch;
+    }
+    .compass-edge--lit {
+      color: var(--text);
+      background: rgba(61, 158, 255, 0.18);
+      box-shadow: 0 0 0 2px var(--accent);
+      animation: compassPulse 0.45s ease;
+    }
+    @keyframes compassPulse {
+      0% { box-shadow: 0 0 0 2px var(--accent); }
+      100% { box-shadow: 0 0 0 0 transparent; }
+    }
+    .compass-txt { display: block; word-break: break-word; }
+    .compass-edge.phase2 .compass-txt {
+      font-size: clamp(12px, 3.4vw, 16px);
+      font-weight: 800;
+      color: #fff;
+    }
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 16px;
+      text-align: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .lemma-line {
+      font-size: clamp(1.2rem, 4.8vw, 1.65rem);
+      font-weight: 800;
+      line-height: 1.3;
+      word-break: break-word;
+      margin-bottom: 10px;
+    }
+    .context-line {
+      font-size: clamp(1rem, 3.8vw, 1.25rem);
+      font-weight: 600;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .trans-line {
+      margin-top: 10px;
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .prompt-fill { font-weight: 800; padding: 0 2px; border-radius: 4px; }
+    .prompt-fill--ok { color: var(--ok); background: rgba(46, 204, 113, 0.15); }
+    .prompt-fill--bad { color: var(--bad); background: rgba(231, 76, 60, 0.12); }
+    .feedback {
+      margin-top: 12px;
+      min-height: 1.5em;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .feedback.ok { color: var(--ok); }
+    .feedback.bad { color: var(--bad); }
+    .flash { animation: flash 0.35s ease; }
+    @keyframes flash {
+      0% { background: rgba(255,255,255,0.08); }
+      100% { background: transparent; }
+    }
+    .flash.ok { animation: flashOk 0.35s ease; }
+    .flash.bad { animation: flashBad 0.35s ease; }
+    @keyframes flashOk { 0% { box-shadow: 0 0 0 3px var(--ok); } 100% { box-shadow: none; } }
+    @keyframes flashBad { 0% { box-shadow: 0 0 0 3px var(--bad); } 100% { box-shadow: none; } }
+    .bottom-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .bottom-actions button { flex: 1 1 45%; }
+    .summary-stats {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 12px 0;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+    .desktop-badge {
+      display: none;
+      font-size: 11px;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 2px 6px;
+      margin-left: 8px;
+    }
+    .desktop .desktop-badge { display: inline-block; }
+    .swipe-debug {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      min-height: 1.2em;
+    }
+    .prep2-hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="runtimeError" class="banner-error" style="display:none" role="alert"></div>
+
+    <section id="screen-lists" class="screen active" aria-label="Study lists">
+      <h1>Study lists</h1>
+      <p class="muted" style="margin:0 0 12px;font-size:14px;">Open a list to train or edit items.</p>
+      <div class="row">
+        <button type="button" class="primary" id="btnCreateList">Create list</button>
+      </div>
+      <div id="listsMount" class="scroll-panel"></div>
+    </section>
+
+    <section id="screen-single" class="screen" aria-label="Single list">
+      <h1 id="singleTitle">List</h1>
+      <p id="singleMeta" class="muted" style="margin:0 0 8px;font-size:14px;"></p>
+      <div id="singleTrainWarn" class="banner-warn" style="display:none"></div>
+      <div class="row">
+        <button type="button" class="primary" id="btnTrainThis" disabled>Train this list</button>
+      </div>
+      <div class="row">
+        <button type="button" id="btnEditContents">Edit contents</button>
+        <button type="button" id="btnRenameList">Rename</button>
+        <button type="button" id="btnDeleteList">Delete</button>
+      </div>
+      <div class="row">
+        <button type="button" id="btnBackFromSingle">Back to lists</button>
+      </div>
+    </section>
+
+    <section id="screen-catalog" class="screen" aria-label="Catalog">
+      <h1>Edit list contents</h1>
+      <p id="catalogListLabel" class="muted" style="margin:0 0 10px;font-size:14px;"></p>
+      <div class="catalog-toolbar">
+        <label for="catalogSearch">Prefix search (lemma_base only)</label>
+        <input type="search" id="catalogSearch" autocomplete="off" placeholder="Type lemma prefix…" />
+        <label>CEFR (PP_level_proxy)</label>
+        <div class="filter-chips" id="filterPP"></div>
+        <label>Frequency (freq_class_EPV_proxy_1_5)</label>
+        <div class="filter-chips" id="filterFreq"></div>
+      </div>
+      <div id="catalogMount" class="scroll-panel"></div>
+      <div class="row" style="margin-top:12px;">
+        <button type="button" id="btnBackFromCatalog">Back</button>
+      </div>
+    </section>
+
+    <section id="screen-train" class="screen screen--train" aria-label="Training">
+      <div class="topbar">
+        <div class="full">
+          <span id="trainTitleLine">Training</span>
+          <span><span class="muted">Desktop</span><span class="desktop-badge">desktop mode</span></span>
+        </div>
+        <div class="full"><span class="muted">Progress</span> <span id="trainProgress">—</span></div>
+      </div>
+      <div class="swipe-debug" id="trainSwipeDebug"></div>
+      <div class="prep2-hint" id="trainPhase2Hint" hidden>Second swipe: left or right only.</div>
+      <div class="card-wrap" id="cardArea">
+        <div class="compass-frame" id="compassFrame">
+          <div class="compass-edge compass-edge--up" data-dir="up" aria-hidden="true"><span class="compass-txt" id="cLabelUp"></span></div>
+          <div class="compass-edge compass-edge--left" data-dir="left" aria-hidden="true"><span class="compass-txt" id="cLabelLeft"></span></div>
+          <div class="compass-centre">
+            <div class="card" id="mainCard">
+              <div class="lemma-line" id="trainLemma"></div>
+              <div class="context-line" id="trainContext"></div>
+              <div class="trans-line" id="trainTrans"></div>
+              <div class="feedback" id="trainFeedback"></div>
+            </div>
+          </div>
+          <div class="compass-edge compass-edge--right" data-dir="right" aria-hidden="true"><span class="compass-txt" id="cLabelRight"></span></div>
+          <div class="compass-edge compass-edge--down" data-dir="down" aria-hidden="true"><span class="compass-txt" id="cLabelDown"></span></div>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <button type="button" id="btnPauseTrain">Pause</button>
+        <button type="button" id="btnQuitTrain">End session</button>
+      </div>
+    </section>
+
+    <section id="screen-summary" class="screen" aria-label="Session summary">
+      <h1>Session summary</h1>
+      <div class="summary-stats" id="summaryStats"></div>
+      <div class="row">
+        <button type="button" class="primary" id="btnRepeatAll">Repeat all</button>
+        <button type="button" id="btnRepeatMistakes">Repeat mistakes</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  var RUNTIME_URL = new URL('data/pt_runtime_items_trainable_v2.json', document.baseURI || window.location.href).href;
+  var STORAGE_KEY = 'psp_pt_study_v1';
+  var POST_ANSWER_MS = 1600;
+  var SWIPE_MIN = 40;
+
+  /**
+   * Runtime contract (v1):
+   * - Common items: minimal fields as validated in validateRuntime().
+   * - Trainable items additionally: exactly one "__" in contexto; reveal_surface is a non-empty string
+   *   (trimmed when read; store trimmed in export—spaces live in contexto, not in reveal_surface).
+   * - preposição = base preposition for answer validation; reveal_surface = exact surface inserted
+   *   into contexto after answer (no inference, no heuristic contractions in code).
+   * - Rows failing trainability rules may appear in the catalog but are excluded from training.
+   */
+
+  var PAIR_STEP1 = {
+    up: 'a / para',
+    right: 'de / em',
+    down: 'com / por',
+    left: 'sobre / contra'
+  };
+
+  var PAIR_PREPS = {
+    up: ['a', 'para'],
+    right: ['de', 'em'],
+    down: ['com', 'por'],
+    left: ['sobre', 'contra']
+  };
+
+  var KEY_TO_DIR = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', W: 'up', s: 'down', S: 'down', a: 'left', A: 'left', d: 'right', D: 'right'
+  };
+
+  var state = {
+    runtimeById: null,
+    runtimeList: null,
+    runtimeLoadError: null,
+    storage: null,
+    route: { name: 'lists', listId: null },
+    openListId: null,
+    catalogListId: null,
+    selectedPP: {},
+    selectedFreq: {},
+    catalogPrefix: '',
+    lastCatalogOrderKey: null,
+    train: {
+      active: false,
+      paused: false,
+      listId: null,
+      order: [],
+      index: 0,
+      sessionCorrect: 0,
+      sessionWrong: 0,
+      results: {},
+      wrongIds: [],
+      awaitingSecondSwipe: false,
+      firstSwipeClass: null,
+      feedbackTimer: null,
+      compassFlashTimer: null,
+      desktop: false
+    },
+    summaryContext: {
+      listId: null,
+      wrongIds: [],
+      sourceOrderKey: null
+    }
+  };
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function normalizePrep(s) {
+    return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function getRevealSurface(item) {
+    if (!item || item.reveal_surface == null) return '';
+    if (typeof item.reveal_surface !== 'string') return '';
+    var s = item.reveal_surface.trim();
+    return s;
+  }
+
+  function itemIsTrainable(item) {
+    if (!item || typeof item.contexto !== 'string') return false;
+    if (item.contexto.split('__').length !== 2) return false;
+    if (!getRevealSurface(item)) return false;
+    return true;
+  }
+
+  function promptHtmlReveal(contextoWithBlank, surface, isCorrect) {
+    var cls = isCorrect ? 'prompt-fill prompt-fill--ok' : 'prompt-fill prompt-fill--bad';
+    var span = '<span class="' + cls + '">' + escapeHtml(surface) + '</span>';
+    return escapeHtml(contextoWithBlank).replace(/__+/, span);
+  }
+
+  function uid() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return 'list_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function loadStorage() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        return { version: 1, lists: [], last_opened_list_id: null };
+      }
+      var o = JSON.parse(raw);
+      if (!o || o.version !== 1 || !Array.isArray(o.lists)) {
+        return { version: 1, lists: [], last_opened_list_id: null };
+      }
+      return o;
+    } catch (e) {
+      return { version: 1, lists: [], last_opened_list_id: null };
+    }
+  }
+
+  function saveStorage() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.storage));
+  }
+
+  function validateRuntime(arr) {
+    if (!Array.isArray(arr)) throw new Error('Root must be an array.');
+    if (arr.length === 0) throw new Error('Runtime dataset is empty.');
+    var ids = {};
+    for (var i = 0; i < arr.length; i++) {
+      var it = arr[i];
+      if (!it || typeof it !== 'object') throw new Error('Invalid item at index ' + i + '.');
+      var req = ['id', 'construção', 'lemma_base', 'preposição', 'перевод', 'contexto', 'freq_class_EPV_proxy_1_5', 'PP_level_proxy'];
+      for (var j = 0; j < req.length; j++) {
+        if (it[req[j]] === undefined || it[req[j]] === null) {
+          throw new Error('Missing ' + req[j] + ' at index ' + i + '.');
+        }
+      }
+      if (ids[it.id]) throw new Error('Duplicate id: ' + it.id);
+      ids[it.id] = true;
+    }
+    return true;
+  }
+
+  function setRuntimeError(msg) {
+    state.runtimeLoadError = msg;
+    var el = document.getElementById('runtimeError');
+    if (!el) return;
+    if (msg) {
+      el.style.display = 'block';
+      el.textContent = msg;
+    } else {
+      el.style.display = 'none';
+      el.textContent = '';
+    }
+  }
+
+  async function loadRuntime() {
+    try {
+      var res = await fetch(RUNTIME_URL, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Could not load runtime JSON (' + res.status + ' ' + res.statusText + ').');
+      var text = await res.text();
+      var arr = JSON.parse(text);
+      validateRuntime(arr);
+      var byId = {};
+      for (var i = 0; i < arr.length; i++) {
+        byId[arr[i].id] = arr[i];
+      }
+      state.runtimeList = arr;
+      state.runtimeById = byId;
+      setRuntimeError(null);
+    } catch (e) {
+      state.runtimeList = null;
+      state.runtimeById = null;
+      var m = e && e.message ? e.message : String(e);
+      setRuntimeError('Failed to load runtime dataset: ' + m);
+    }
+  }
+
+  function getList(listId) {
+    return state.storage.lists.filter(function (L) { return L.list_id === listId; })[0] || null;
+  }
+
+  function parseHash() {
+    var h = (location.hash || '').replace(/^#/, '').trim();
+    if (!h || h === '/') return { name: 'lists', listId: null };
+    var parts = h.split('/').filter(Boolean);
+    if (parts[0] === 'lists') return { name: 'lists', listId: null };
+    if (parts[0] === 'list' && parts[1]) return { name: 'single', listId: parts[1] };
+    if (parts[0] === 'catalog' && parts[1]) return { name: 'catalog', listId: parts[1] };
+    if (parts[0] === 'train' && parts[1]) return { name: 'train', listId: parts[1] };
+    if (parts[0] === 'summary') return { name: 'summary', listId: null };
+    return { name: 'lists', listId: null };
+  }
+
+  function setHash(name, listId) {
+    if (name === 'lists') location.hash = '#/lists';
+    else if (name === 'single') location.hash = '#/list/' + encodeURIComponent(listId);
+    else if (name === 'catalog') location.hash = '#/catalog/' + encodeURIComponent(listId);
+    else if (name === 'train') location.hash = '#/train/' + encodeURIComponent(listId);
+    else if (name === 'summary') location.hash = '#/summary';
+  }
+
+  function showScreen(name) {
+    var screens = ['screen-lists', 'screen-single', 'screen-catalog', 'screen-train', 'screen-summary'];
+    for (var i = 0; i < screens.length; i++) {
+      var el = document.getElementById(screens[i]);
+      if (el) el.classList.remove('active');
+    }
+    var map = {
+      lists: 'screen-lists',
+      single: 'screen-single',
+      catalog: 'screen-catalog',
+      train: 'screen-train',
+      summary: 'screen-summary'
+    };
+    var id = map[name];
+    if (id) {
+      var node = document.getElementById(id);
+      if (node) node.classList.add('active');
+    }
+    document.body.classList.toggle('catalog-open', name === 'catalog');
+    document.body.classList.toggle('lists-open', name === 'lists' || name === 'single');
+  }
+
+  function renderLists() {
+    var mount = document.getElementById('listsMount');
+    if (!mount) return;
+    if (state.runtimeLoadError) {
+      mount.innerHTML = '';
+      return;
+    }
+    var lists = state.storage.lists;
+    if (!lists.length) {
+      mount.innerHTML = '<p class="muted" style="margin:12px 0;">No lists yet. Create one.</p>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < lists.length; i++) {
+      var L = lists[i];
+      var n = L.item_ids ? L.item_ids.length : 0;
+      html += '<div class="list-block">';
+      html += '<div><strong>' + escapeHtml(L.name) + '</strong><div class="meta">' + n + ' item(s)</div></div>';
+      html += '<div class="row" style="margin:0;">';
+      html += '<button type="button" class="primary js-open-list" data-id="' + escapeHtml(L.list_id) + '">Open</button>';
+      html += '<button type="button" class="js-rename-list" data-id="' + escapeHtml(L.list_id) + '">Rename</button>';
+      html += '<button type="button" class="js-delete-list" data-id="' + escapeHtml(L.list_id) + '">Delete</button>';
+      html += '</div></div>';
+    }
+    mount.innerHTML = html;
+    var opens = mount.querySelectorAll('.js-open-list');
+    for (var b = 0; b < opens.length; b++) {
+      opens[b].addEventListener('click', function () {
+        var id = this.getAttribute('data-id');
+        state.openListId = id;
+        state.storage.last_opened_list_id = id;
+        saveStorage();
+        setHash('single', id);
+        applyRoute();
+      });
+    }
+    var rens = mount.querySelectorAll('.js-rename-list');
+    for (var r = 0; r < rens.length; r++) {
+      rens[r].addEventListener('click', function () {
+        var id = this.getAttribute('data-id');
+        var L = getList(id);
+        if (!L) return;
+        var name = window.prompt('New name', L.name);
+        if (name == null) return;
+        name = String(name).trim();
+        if (!name) return;
+        L.name = name;
+        L.updated_at = new Date().toISOString();
+        saveStorage();
+        renderLists();
+        if (state.openListId === id) renderSingle();
+      });
+    }
+    var dels = mount.querySelectorAll('.js-delete-list');
+    for (var d = 0; d < dels.length; d++) {
+      dels[d].addEventListener('click', function () {
+        var id = this.getAttribute('data-id');
+        if (!window.confirm('Delete this list?')) return;
+        state.storage.lists = state.storage.lists.filter(function (x) { return x.list_id !== id; });
+        if (state.storage.last_opened_list_id === id) state.storage.last_opened_list_id = null;
+        if (state.openListId === id) state.openListId = null;
+        saveStorage();
+        renderLists();
+      });
+    }
+  }
+
+  function countTrainableInList(listId) {
+    var L = getList(listId);
+    if (!L || !L.item_ids || !state.runtimeById) return 0;
+    var c = 0;
+    for (var i = 0; i < L.item_ids.length; i++) {
+      var it = state.runtimeById[L.item_ids[i]];
+      if (it && itemIsTrainable(it)) c++;
+    }
+    return c;
+  }
+
+  function renderSingle() {
+    var id = state.openListId;
+    var L = id ? getList(id) : null;
+    var title = document.getElementById('singleTitle');
+    var meta = document.getElementById('singleMeta');
+    var warn = document.getElementById('singleTrainWarn');
+    var btn = document.getElementById('btnTrainThis');
+    if (!title || !meta || !btn) return;
+    if (!L) {
+      title.textContent = 'List';
+      meta.textContent = 'Not found.';
+      btn.disabled = true;
+      if (warn) warn.style.display = 'none';
+      return;
+    }
+    title.textContent = L.name;
+    var n = L.item_ids ? L.item_ids.length : 0;
+    var nt = countTrainableInList(L.list_id);
+    meta.textContent = n + ' item(s) in this list · ' + nt + ' trainable (see runtime requirements).';
+    var canTrain = nt > 0 && !state.runtimeLoadError;
+    btn.disabled = !canTrain;
+    if (warn) {
+      if (n > 0 && nt === 0 && !state.runtimeLoadError) {
+        warn.style.display = 'block';
+        warn.textContent = 'Training needs trainable rows: contexto must have exactly one "__", and reveal_surface must be a non-empty string (trimmed; spaces only in contexto). Validation uses preposição (base). No inferred forms.';
+      } else {
+        warn.style.display = 'none';
+      }
+    }
+  }
+
+  function buildFilterChips() {
+    if (!state.runtimeList) return;
+    var ppSet = {};
+    var fqSet = {};
+    for (var i = 0; i < state.runtimeList.length; i++) {
+      var it = state.runtimeList[i];
+      ppSet[it.PP_level_proxy] = true;
+      fqSet[String(it.freq_class_EPV_proxy_1_5)] = true;
+    }
+    var ppKeys = Object.keys(ppSet).sort();
+    var fqKeys = Object.keys(fqSet).sort(function (a, b) { return Number(a) - Number(b); });
+    var elPP = document.getElementById('filterPP');
+    var elFq = document.getElementById('filterFreq');
+    if (elPP) {
+      elPP.innerHTML = '';
+      for (var p = 0; p < ppKeys.length; p++) {
+        var k = ppKeys[p];
+        var id = 'pp_' + k.replace(/\s/g, '_');
+        var lab = document.createElement('label');
+        lab.className = 'chip';
+        lab.innerHTML = '<input type="checkbox" data-pp="' + escapeHtml(k) + '" id="' + id + '" /> ' + escapeHtml(k);
+        elPP.appendChild(lab);
+      }
+    }
+    if (elFq) {
+      elFq.innerHTML = '';
+      for (var f = 0; f < fqKeys.length; f++) {
+        var fk = fqKeys[f];
+        var idf = 'fq_' + fk;
+        var lab2 = document.createElement('label');
+        lab2.className = 'chip';
+        lab2.innerHTML = '<input type="checkbox" data-freq="' + escapeHtml(fk) + '" id="' + idf + '" /> ' + escapeHtml(fk);
+        elFq.appendChild(lab2);
+      }
+    }
+  }
+
+  function syncFilterChecksFromState() {
+    var elPP = document.getElementById('filterPP');
+    var elFq = document.getElementById('filterFreq');
+    if (elPP) {
+      var cbs = elPP.querySelectorAll('input[type="checkbox"]');
+      for (var i = 0; i < cbs.length; i++) {
+        var k = cbs[i].getAttribute('data-pp');
+        cbs[i].checked = !!state.selectedPP[k];
+      }
+    }
+    if (elFq) {
+      var cbs2 = elFq.querySelectorAll('input[type="checkbox"]');
+      for (var j = 0; j < cbs2.length; j++) {
+        var fk = cbs2[j].getAttribute('data-freq');
+        cbs2[j].checked = !!state.selectedFreq[fk];
+      }
+    }
+  }
+
+  function catalogPassesFilters(item) {
+    var ppKeys = Object.keys(state.selectedPP);
+    if (ppKeys.length && !state.selectedPP[item.PP_level_proxy]) return false;
+    var fqKeys = Object.keys(state.selectedFreq);
+    var fq = String(item.freq_class_EPV_proxy_1_5);
+    if (fqKeys.length && !state.selectedFreq[fq]) return false;
+    return true;
+  }
+
+  function lemmaPrefixMatch(item, prefixLower) {
+    if (!prefixLower) return true;
+    return String(item.lemma_base || '').toLowerCase().indexOf(prefixLower) === 0;
+  }
+
+  function renderCatalog() {
+    var listId = state.catalogListId;
+    var L = listId ? getList(listId) : null;
+    var mount = document.getElementById('catalogMount');
+    var lbl = document.getElementById('catalogListLabel');
+    if (lbl) {
+      lbl.textContent = L ? ('List: ' + L.name + ' — check rows to include in this list.') : 'No list.';
+    }
+    if (!mount || !L || !state.runtimeList) {
+      if (mount) mount.innerHTML = '';
+      return;
+    }
+    var pref = state.catalogPrefix.toLowerCase();
+    var rows = [];
+    for (var i = 0; i < state.runtimeList.length; i++) {
+      var it = state.runtimeList[i];
+      if (!catalogPassesFilters(it)) continue;
+      if (!lemmaPrefixMatch(it, pref)) continue;
+      rows.push(it);
+    }
+    var html = '';
+    for (var r = 0; r < rows.length; r++) {
+      var item = rows[r];
+      var rowLabel = item.lemma_base + ' ' + item.preposição + ' — ' + item['перевод'];
+      var checked = L.item_ids.indexOf(item.id) >= 0 ? ' checked' : '';
+      html += '<div class="catalog-row">';
+      html += '<input type="checkbox" class="js-cat-check" data-id="' + escapeHtml(item.id) + '"' + checked + ' />';
+      html += '<div><div>' + escapeHtml(rowLabel) + '</div>';
+      html += '<div class="badges">';
+      html += '<span class="badge">' + escapeHtml(String(item.PP_level_proxy)) + '</span>';
+      html += '<span class="badge">freq ' + escapeHtml(String(item.freq_class_EPV_proxy_1_5)) + '</span>';
+      html += '</div></div></div>';
+    }
+    if (!rows.length) {
+      html = '<p class="muted">No rows match filters and search.</p>';
+    }
+    mount.innerHTML = html;
+    var checks = mount.querySelectorAll('.js-cat-check');
+    for (var c = 0; c < checks.length; c++) {
+      checks[c].addEventListener('change', function () {
+        var pid = this.getAttribute('data-id');
+        var on = this.checked;
+        var list = getList(state.catalogListId);
+        if (!list) return;
+        var ids = list.item_ids.slice();
+        var ix = ids.indexOf(pid);
+        if (on && ix < 0) ids.push(pid);
+        if (!on && ix >= 0) ids.splice(ix, 1);
+        list.item_ids = ids;
+        list.updated_at = new Date().toISOString();
+        saveStorage();
+      });
+    }
+  }
+
+  function shuffleOrder(ids) {
+    var a = ids.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i];
+      a[i] = a[j];
+      a[j] = t;
+    }
+    return a;
+  }
+
+  function orderKey(arr) {
+    return arr.join('|');
+  }
+
+  function shuffleDifferentFromLast(ids, lastKey) {
+    if (ids.length <= 1) return shuffleOrder(ids);
+    var attempt = 0;
+    var shuffled;
+    do {
+      shuffled = shuffleOrder(ids);
+      attempt++;
+    } while (attempt < 80 && lastKey && orderKey(shuffled) === lastKey);
+    return shuffled;
+  }
+
+  function isDesktopMode() {
+    return !(navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+  }
+
+  function setDesktopUI() {
+    state.train.desktop = isDesktopMode();
+    document.documentElement.classList.toggle('desktop', state.train.desktop);
+  }
+
+  function prepFromSwipes(classDir, secondDir) {
+    var pair = PAIR_PREPS[classDir];
+    if (!pair) return null;
+    if (secondDir === 'left') return pair[0];
+    if (secondDir === 'right') return pair[1];
+    return null;
+  }
+
+  function angleToDir(dx, dy) {
+    var dist = Math.hypot(dx, dy);
+    if (dist < SWIPE_MIN) return null;
+    var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (ang >= -45 && ang < 45) return 'right';
+    if (ang >= 45 && ang < 135) return 'down';
+    if (ang >= -135 && ang < -45) return 'up';
+    return 'left';
+  }
+
+  function createPointerSwipe(onSwipe) {
+    var startX, startY, tracking = false;
+    function end(x, y) {
+      if (!tracking) return;
+      tracking = false;
+      var dir = angleToDir(x - startX, y - startY);
+      if (dir) onSwipe(dir);
+    }
+    return {
+      start: function (ev) {
+        var t = ev.touches && ev.touches[0] ? ev.touches[0] : (ev.changedTouches ? ev.changedTouches[0] : ev);
+        startX = t.clientX;
+        startY = t.clientY;
+        tracking = true;
+      },
+      move: function (ev) {
+        if (!tracking) return;
+        ev.preventDefault();
+      },
+      end: function (ev) {
+        var t = ev.changedTouches ? ev.changedTouches[0] : ev;
+        end(t.clientX, t.clientY);
+      },
+      cancel: function () { tracking = false; }
+    };
+  }
+
+  function createMouseDragSwipe(onSwipe) {
+    var sx, sy, down = false;
+    return {
+      down: function (ev) {
+        down = true;
+        sx = ev.clientX;
+        sy = ev.clientY;
+      },
+      move: function (ev) {
+        if (down) ev.preventDefault();
+      },
+      up: function (ev) {
+        if (!down) return;
+        down = false;
+        var dir = angleToDir(ev.clientX - sx, ev.clientY - sy);
+        if (dir) onSwipe(dir);
+      },
+      leave: function () { down = false; }
+    };
+  }
+
+  function renderCompassTrain() {
+    var frame = document.getElementById('compassFrame');
+    if (!frame) return;
+    var phase2 = !!(state.train.active && !state.train.paused && state.train.awaitingSecondSwipe && state.train.firstSwipeClass);
+    frame.classList.toggle('compass-phase2', phase2);
+    var labels;
+    if (phase2) {
+      var pair = PAIR_PREPS[state.train.firstSwipeClass];
+      labels = pair
+        ? { up: '·', down: '·', left: pair[0], right: pair[1] }
+        : PAIR_STEP1;
+    } else {
+      labels = {
+        up: PAIR_STEP1.up,
+        down: PAIR_STEP1.down,
+        left: PAIR_STEP1.left,
+        right: PAIR_STEP1.right
+      };
+    }
+    var upEl = document.getElementById('cLabelUp');
+    var dnEl = document.getElementById('cLabelDown');
+    var lfEl = document.getElementById('cLabelLeft');
+    var rtEl = document.getElementById('cLabelRight');
+    if (upEl) upEl.textContent = labels.up;
+    if (dnEl) dnEl.textContent = labels.down;
+    if (lfEl) lfEl.textContent = labels.left;
+    if (rtEl) rtEl.textContent = labels.right;
+    ['up', 'down', 'left', 'right'].forEach(function (d) {
+      var edge = frame.querySelector('.compass-edge[data-dir="' + d + '"]');
+      if (edge) edge.classList.toggle('phase2', phase2);
+    });
+    var hint = document.getElementById('trainPhase2Hint');
+    if (hint) hint.hidden = !phase2;
+  }
+
+  function flashCompassEdge(dir) {
+    var frame = document.getElementById('compassFrame');
+    if (!frame) return;
+    var edge = frame.querySelector('.compass-edge[data-dir="' + dir + '"]');
+    if (!edge) return;
+    [].forEach.call(frame.querySelectorAll('.compass-edge--lit'), function (el) {
+      el.classList.remove('compass-edge--lit');
+    });
+    edge.classList.add('compass-edge--lit');
+    if (state.train.compassFlashTimer) clearTimeout(state.train.compassFlashTimer);
+    state.train.compassFlashTimer = setTimeout(function () {
+      edge.classList.remove('compass-edge--lit');
+      state.train.compassFlashTimer = null;
+    }, 380);
+  }
+
+  function resetSwipeTrain() {
+    state.train.awaitingSecondSwipe = false;
+    state.train.firstSwipeClass = null;
+    renderCompassTrain();
+    updateTrainDebug();
+  }
+
+  function updateTrainDebug() {
+    var d = document.getElementById('trainSwipeDebug');
+    if (!d || !state.train.desktop) {
+      if (d) d.textContent = '';
+      return;
+    }
+    if (!state.train.active || state.train.paused) {
+      d.textContent = '';
+      return;
+    }
+    if (state.train.awaitingSecondSwipe && state.train.firstSwipeClass) {
+      d.textContent = 'Step 1: ' + state.train.firstSwipeClass + ' · Step 2: left/right';
+    } else {
+      d.textContent = 'Step 1: choose pair (four directions)';
+    }
+  }
+
+  function currentTrainItem() {
+    var oid = state.train.order[state.train.index];
+    return state.runtimeById && oid ? state.runtimeById[oid] : null;
+  }
+
+  function displayTrainCard() {
+    var q = currentTrainItem();
+    var lemma = document.getElementById('trainLemma');
+    var ctx = document.getElementById('trainContext');
+    var tr = document.getElementById('trainTrans');
+    var fb = document.getElementById('trainFeedback');
+    if (!lemma || !ctx || !tr || !fb) return;
+    if (!q) {
+      lemma.textContent = '';
+      ctx.textContent = '';
+      tr.textContent = '';
+      fb.textContent = '';
+      return;
+    }
+    lemma.textContent = q.lemma_base;
+    tr.textContent = q['перевод'];
+    fb.textContent = '';
+    fb.className = 'feedback';
+    ctx.textContent = q.contexto;
+    var card = document.getElementById('mainCard');
+    if (card) {
+      card.classList.remove('flash', 'ok', 'bad');
+    }
+  }
+
+  function advanceTrainAfterAnswer() {
+    state.train.index += 1;
+    if (state.train.index >= state.train.order.length) {
+      finishTrainingSession();
+      return;
+    }
+    resetSwipeTrain();
+    displayTrainCard();
+  }
+
+  function finishTrainingSession() {
+    state.train.active = false;
+    state.train.paused = false;
+    resetSwipeTrain();
+    state.summaryContext.listId = state.train.listId;
+    state.summaryContext.wrongIds = state.train.wrongIds.slice();
+    state.summaryContext.sourceOrderKey = orderKey(state.train.order);
+    setHash('summary', null);
+    applyRoute();
+  }
+
+  function submitTrainAnswer(prep) {
+    var q = currentTrainItem();
+    if (!state.train.active || state.train.paused || !q) return;
+    resetSwipeTrain();
+    var ok = normalizePrep(prep) === normalizePrep(q.preposição);
+    state.train.results[q.id] = ok;
+    if (!ok) state.train.wrongIds.push(q.id);
+    if (ok) state.train.sessionCorrect += 1;
+    else state.train.sessionWrong += 1;
+
+    var ctx = document.getElementById('trainContext');
+    var fb = document.getElementById('trainFeedback');
+    var card = document.getElementById('mainCard');
+    if (ctx) {
+      ctx.innerHTML = promptHtmlReveal(q.contexto, getRevealSurface(q), ok);
+    }
+    if (fb) {
+      fb.textContent = ok ? 'Correct' : 'Wrong';
+      fb.className = 'feedback ' + (ok ? 'ok' : 'bad');
+    }
+    if (card) {
+      card.classList.remove('flash', 'ok', 'bad');
+      void card.offsetWidth;
+      card.classList.add('flash', ok ? 'ok' : 'bad');
+    }
+
+    updateTrainProgress();
+    if (state.train.feedbackTimer) clearTimeout(state.train.feedbackTimer);
+    state.train.feedbackTimer = setTimeout(function () {
+      advanceTrainAfterAnswer();
+    }, POST_ANSWER_MS);
+  }
+
+  function handleTrainSwipe(dir) {
+    if (!state.train.active || state.train.paused) return;
+    var q = currentTrainItem();
+    if (!q || !itemIsTrainable(q)) {
+      return;
+    }
+
+    if (!state.train.awaitingSecondSwipe) {
+      state.train.firstSwipeClass = dir;
+      state.train.awaitingSecondSwipe = true;
+      renderCompassTrain();
+      flashCompassEdge(dir);
+      updateTrainDebug();
+      return;
+    }
+
+    if (dir !== 'left' && dir !== 'right') {
+      return;
+    }
+
+    var prep = prepFromSwipes(state.train.firstSwipeClass, dir);
+    flashCompassEdge(dir);
+    submitTrainAnswer(prep);
+  }
+
+  function updateTrainProgress() {
+    var el = document.getElementById('trainProgress');
+    if (!el) return;
+    var total = state.train.order.length;
+    var cur = state.train.index + 1;
+    el.textContent = total ? cur + ' / ' + total : '—';
+  }
+
+  /** One session = one pass through trainable items from the list (binding: __ + reveal_surface). */
+  function startTraining(listId, idSubset, lastOrderKey) {
+    var L = getList(listId);
+    if (!L || state.runtimeLoadError || !state.runtimeById) return;
+    var rawIds = idSubset && idSubset.length ? idSubset : L.item_ids;
+    var trainIds = [];
+    for (var i = 0; i < rawIds.length; i++) {
+      var it = state.runtimeById[rawIds[i]];
+      if (it && itemIsTrainable(it)) trainIds.push(it.id);
+    }
+    if (!trainIds.length) return;
+    var shuffled = shuffleDifferentFromLast(trainIds, lastOrderKey);
+    state.lastCatalogOrderKey = orderKey(shuffled);
+
+    if (state.train.feedbackTimer) {
+      clearTimeout(state.train.feedbackTimer);
+      state.train.feedbackTimer = null;
+    }
+
+    state.train.active = true;
+    state.train.paused = false;
+    state.train.listId = listId;
+    state.train.order = shuffled;
+    state.train.index = 0;
+    state.train.sessionCorrect = 0;
+    state.train.sessionWrong = 0;
+    state.train.results = {};
+    state.train.wrongIds = [];
+
+    var line = document.getElementById('trainTitleLine');
+    if (line) line.textContent = 'Training · ' + L.name;
+
+    setHash('train', listId);
+    showScreen('train');
+    setDesktopUI();
+    resetSwipeTrain();
+    displayTrainCard();
+    updateTrainProgress();
+    updateTrainDebug();
+    renderCompassTrain();
+  }
+
+  function renderSummary() {
+    var el = document.getElementById('summaryStats');
+    var btnM = document.getElementById('btnRepeatMistakes');
+    if (!el) return;
+    var total = 0;
+    var correct = 0;
+    var wrong = 0;
+    var rid = state.summaryContext.listId;
+    var L = rid ? getList(rid) : null;
+    if (L && state.runtimeById) {
+      for (var k in state.train.results) {
+        if (Object.prototype.hasOwnProperty.call(state.train.results, k)) {
+          total += 1;
+          if (state.train.results[k]) correct += 1;
+          else wrong += 1;
+        }
+      }
+    }
+    el.innerHTML = '<div>Total: ' + total + '</div>' +
+      '<div>Correct: ' + correct + '</div>' +
+      '<div>Wrong: ' + wrong + '</div>';
+    if (btnM) btnM.disabled = wrong === 0;
+  }
+
+  function wireTrain() {
+    var cardArea = document.getElementById('cardArea');
+    if (!cardArea || cardArea.dataset.wired) return;
+    cardArea.dataset.wired = '1';
+    var ptr = createPointerSwipe(handleTrainSwipe);
+    cardArea.addEventListener('touchstart', ptr.start, { passive: true });
+    cardArea.addEventListener('touchmove', ptr.move, { passive: false });
+    cardArea.addEventListener('touchend', ptr.end);
+    cardArea.addEventListener('touchcancel', ptr.cancel);
+    if (isDesktopMode()) {
+      var drag = createMouseDragSwipe(handleTrainSwipe);
+      cardArea.addEventListener('mousedown', drag.down);
+      cardArea.addEventListener('mousemove', drag.move);
+      window.addEventListener('mouseup', drag.up);
+      cardArea.addEventListener('mouseleave', drag.leave);
+    }
+    window.addEventListener('keydown', function (ev) {
+      if (!isDesktopMode()) return;
+      if (!state.train.active || state.train.paused) return;
+      var t = ev.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      var d = KEY_TO_DIR[ev.key];
+      if (!d) return;
+      if (state.train.awaitingSecondSwipe && d !== 'left' && d !== 'right') return;
+      ev.preventDefault();
+      handleTrainSwipe(d);
+    });
+
+    document.getElementById('btnPauseTrain').addEventListener('click', function () {
+      if (!state.train.active) return;
+      state.train.paused = !state.train.paused;
+      this.textContent = state.train.paused ? 'Resume' : 'Pause';
+      if (state.train.paused) resetSwipeTrain();
+      updateTrainDebug();
+    });
+    document.getElementById('btnQuitTrain').addEventListener('click', function () {
+      if (!state.train.active) return;
+      state.train.active = false;
+      state.train.paused = false;
+      resetSwipeTrain();
+      if (state.train.listId) {
+        setHash('single', state.train.listId);
+      } else {
+        setHash('lists', null);
+      }
+      applyRoute();
+    });
+
+    document.getElementById('btnRepeatAll').addEventListener('click', function () {
+      var lid = state.summaryContext.listId;
+      if (!lid) return;
+      startTraining(lid, null, state.summaryContext.sourceOrderKey);
+    });
+    document.getElementById('btnRepeatMistakes').addEventListener('click', function () {
+      var lid = state.summaryContext.listId;
+      if (!lid || !state.summaryContext.wrongIds.length) return;
+      var uniq = [];
+      var seen = {};
+      for (var i = 0; i < state.summaryContext.wrongIds.length; i++) {
+        var id = state.summaryContext.wrongIds[i];
+        if (!seen[id]) {
+          seen[id] = true;
+          uniq.push(id);
+        }
+      }
+      startTraining(lid, uniq, null);
+    });
+  }
+
+  function applyRoute() {
+    var r = parseHash();
+    state.route = r;
+    if (r.name === 'lists') {
+      state.openListId = null;
+      showScreen('lists');
+      renderLists();
+    } else if (r.name === 'single' && r.listId) {
+      state.openListId = r.listId;
+      showScreen('single');
+      renderSingle();
+    } else if (r.name === 'catalog' && r.listId) {
+      state.catalogListId = r.listId;
+      showScreen('catalog');
+      buildFilterChips();
+      syncFilterChecksFromState();
+      var s = document.getElementById('catalogSearch');
+      if (s) s.value = state.catalogPrefix;
+      renderCatalog();
+    } else if (r.name === 'train' && r.listId) {
+      showScreen('train');
+      setDesktopUI();
+      if (!state.train.active || state.train.listId !== r.listId) {
+        startTraining(r.listId, null, null);
+      } else {
+        renderCompassTrain();
+        displayTrainCard();
+        updateTrainProgress();
+        updateTrainDebug();
+      }
+    } else if (r.name === 'summary') {
+      showScreen('summary');
+      renderSummary();
+    } else {
+      setHash('lists', null);
+      applyRoute();
+      return;
+    }
+  }
+
+  function init() {
+    state.storage = loadStorage();
+    wireTrain();
+    setDesktopUI();
+    window.addEventListener('resize', setDesktopUI);
+
+    document.getElementById('btnCreateList').addEventListener('click', function () {
+      if (state.runtimeLoadError) return;
+      var name = window.prompt('List name');
+      if (name == null) return;
+      name = String(name).trim();
+      if (!name) return;
+      var id = uid();
+      var now = new Date().toISOString();
+      state.storage.lists.push({
+        list_id: id,
+        name: name,
+        item_ids: [],
+        created_at: now,
+        updated_at: now
+      });
+      saveStorage();
+      renderLists();
+    });
+
+    document.getElementById('btnBackFromSingle').addEventListener('click', function () {
+      setHash('lists', null);
+      applyRoute();
+    });
+    document.getElementById('btnEditContents').addEventListener('click', function () {
+      if (!state.openListId) return;
+      state.catalogListId = state.openListId;
+      setHash('catalog', state.openListId);
+      applyRoute();
+    });
+    document.getElementById('btnRenameList').addEventListener('click', function () {
+      var L = state.openListId ? getList(state.openListId) : null;
+      if (!L) return;
+      var name = window.prompt('New name', L.name);
+      if (name == null) return;
+      name = String(name).trim();
+      if (!name) return;
+      L.name = name;
+      L.updated_at = new Date().toISOString();
+      saveStorage();
+      renderSingle();
+      renderLists();
+    });
+    document.getElementById('btnDeleteList').addEventListener('click', function () {
+      var L = state.openListId ? getList(state.openListId) : null;
+      if (!L) return;
+      if (!window.confirm('Delete this list?')) return;
+      state.storage.lists = state.storage.lists.filter(function (x) { return x.list_id !== L.list_id; });
+      if (state.storage.last_opened_list_id === L.list_id) state.storage.last_opened_list_id = null;
+      saveStorage();
+      setHash('lists', null);
+      applyRoute();
+    });
+    document.getElementById('btnTrainThis').addEventListener('click', function () {
+      if (!state.openListId) return;
+      startTraining(state.openListId, null, null);
+    });
+
+    document.getElementById('btnBackFromCatalog').addEventListener('click', function () {
+      if (state.catalogListId) {
+        state.openListId = state.catalogListId;
+        setHash('single', state.catalogListId);
+      } else {
+        setHash('lists', null);
+      }
+      applyRoute();
+    });
+
+    document.getElementById('catalogSearch').addEventListener('input', function () {
+      state.catalogPrefix = this.value;
+      renderCatalog();
+    });
+
+    document.getElementById('filterPP').addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (t && t.getAttribute('data-pp')) {
+        if (t.checked) state.selectedPP[t.getAttribute('data-pp')] = true;
+        else delete state.selectedPP[t.getAttribute('data-pp')];
+      }
+      renderCatalog();
+    });
+    document.getElementById('filterFreq').addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (t && t.getAttribute('data-freq')) {
+        if (t.checked) state.selectedFreq[t.getAttribute('data-freq')] = true;
+        else delete state.selectedFreq[t.getAttribute('data-freq')];
+      }
+      renderCatalog();
+    });
+
+    window.addEventListener('hashchange', function () {
+      var r = parseHash();
+      if (r.name === 'train' && state.train.active && r.listId === state.train.listId) {
+        applyRoute();
+        return;
+      }
+      if (r.name !== 'train' && state.train.active) {
+        state.train.active = false;
+        state.train.paused = false;
+        resetSwipeTrain();
+      }
+      applyRoute();
+    });
+
+    loadRuntime().then(function () {
+      if (!location.hash || location.hash === '#' || location.hash === '#/') {
+        location.hash = '#/lists';
+      }
+      applyRoute();
+    });
+  }
+
+  init();
+})();
+  </script>
+</body>
+</html>
